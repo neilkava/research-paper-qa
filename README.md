@@ -4,8 +4,8 @@ Ask questions about arXiv machine-learning papers and get answers with inline ci
 (`[1]`, `[2]` → paper, page and section). Retrieval is **hybrid BM25 + dense** over
 **Postgres/pgvector**, fused with **Reciprocal Rank Fusion** and reranked with a
 **cross-encoder**. Quality is measured with **recall@5** across retrieval modes and
-**RAGAS faithfulness** on generated answers. It's served with **FastAPI** in **Docker** on
-**AWS EC2**, with images in **ECR** and source PDFs in **S3**.
+**RAGAS faithfulness** on generated answers. It's served with **FastAPI** in **Docker**, stores
+source PDFs in **S3**, and includes scripts to deploy it on **AWS EC2** with images in **ECR**.
 
 ```mermaid
 flowchart LR
