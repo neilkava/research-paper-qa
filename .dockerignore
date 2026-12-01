@@ -1,0 +1,10 @@
+.git
+.env
+.venv
+data/pdfs
+data/eval/*.jsonl
+data/eval/results-*
+**/__pycache__
+.pytest_cache
+tests
+scripts

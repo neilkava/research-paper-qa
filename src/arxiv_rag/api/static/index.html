@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Research-Paper Q&amp;A</title>
+<style>
+  :root { --ink:#1b1d21; --muted:#6b7079; --line:#e4e2dc; --bg:#faf9f6; --accent:#9a3412; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink);
+         font: 16px/1.55 ui-serif, Georgia, "Times New Roman", serif; }
+  main { max-width: 780px; margin: 0 auto; padding: 48px 20px 80px; }
+  h1 { font-size: 28px; margin: 0 0 4px; letter-spacing:-.01em; }
+  .sub { color: var(--muted); margin: 0 0 28px; font-family: ui-sans-serif, system-ui, sans-serif; font-size:14px; }
+  form { display:flex; gap:8px; }
+  input[type=text] { flex:1; padding:12px 14px; font:inherit; border:1px solid var(--line);
+                     border-radius:8px; background:#fff; }
+  button { padding:0 18px; border:0; border-radius:8px; background:var(--ink); color:#fff;
+           font: 600 14px ui-sans-serif, system-ui, sans-serif; cursor:pointer; }
+  button:disabled { opacity:.5; cursor:wait; }
+  .opts { margin:10px 0 0; font: 13px ui-sans-serif, system-ui, sans-serif; color:var(--muted); }
+  select { font:inherit; }
+  #answer { margin-top:32px; font-size:17px; white-space:pre-wrap; }
+  .cite { color:var(--accent); text-decoration:none; font: 600 12px ui-sans-serif, system-ui, sans-serif;
+          vertical-align: super; }
+  #sources { margin-top:28px; border-top:1px solid var(--line); padding-top:16px; }
+  .src { padding:12px 0; border-bottom:1px solid var(--line); font-family: ui-sans-serif, system-ui, sans-serif; font-size:14px; }
+  .src.uncited { opacity:.55; }
+  .src b { font-weight:600; }
+  .src .meta { color:var(--muted); font-size:12.5px; }
+  .src p { margin:6px 0 0; color:#3d4148; }
+  .src:target { background:#fff3e8; }
+  .err { color:#b91c1c; }
+  .timing { color:var(--muted); font: 12px ui-monospace, monospace; margin-top:12px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Research-Paper Q&amp;A</h1>
+  <p class="sub" id="stats">Answers from indexed arXiv ML papers, with citations.</p>
+  <form id="f">
+    <input id="q" type="text" placeholder="e.g. How does RAG-Token differ from RAG-Sequence?" autofocus>
+    <button id="go">Ask</button>
+  </form>
+  <div class="opts">
+    Retrieval:
+    <select id="mode">
+      <option value="hybrid_rerank" selected>hybrid + rerank</option>
+      <option value="hybrid">hybrid (RRF)</option>
+      <option value="dense">dense only</option>
+      <option value="bm25">BM25 only</option>
+    </select>
+  </div>
+  <div id="answer"></div>
+  <div class="timing" id="timing"></div>
+  <div id="sources"></div>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+fetch("/health").then(r => r.json()).then(h => {
+  $("stats").textContent = `${h.papers} papers · ${h.chunks} chunks indexed`;
+}).catch(() => {});
+
+$("f").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const question = $("q").value.trim();
+  if (!question) return;
+  $("go").disabled = true;
+  $("answer").textContent = "Thinking…";
+  $("sources").innerHTML = ""; $("timing").textContent = "";
+  try {
+    const r = await fetch("/ask", { method: "POST", headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({ question, mode: $("mode").value }) });
+    const data = await r.json();
+    if (!r.ok) throw new Error(data.detail || r.statusText);
+    $("answer").innerHTML = esc(data.answer).replace(/\[(\d+(?:,\s*\d+)*)\]/g, (m, nums) =>
+      nums.split(/,\s*/).map(n => `<a class="cite" href="#s${n}">[${n}]</a>`).join(""));
+    $("sources").innerHTML = data.sources.map(s => `
+      <div class="src ${s.cited ? "" : "uncited"}" id="s${s.id}">
+        <b>[${s.id}] ${esc(s.title)}</b>
+        <div class="meta"><a href="${esc(s.url)}" target="_blank" rel="noopener">arXiv:${esc(s.arxiv_id)}</a>
+          · <a href="${esc(s.pdf_url)}" target="_blank" rel="noopener">p. ${s.page_start}${s.page_end !== s.page_start ? "–" + s.page_end : ""}</a>
+          ${s.section ? "· " + esc(s.section) : ""} ${s.cited ? "" : "· not cited"}</div>
+        <p>${esc(s.snippet)}</p>
+      </div>`).join("");
+    const t = data.timings_ms || {};
+    $("timing").textContent = Object.entries(t).map(([k, v]) => `${k}=${Math.round(v)}`).join("  ");
+  } catch (err) {
+    $("answer").innerHTML = `<span class="err">${esc(err.message)}</span>`;
+  } finally { $("go").disabled = false; }
+});
+</script>
+</body>
+</html>
